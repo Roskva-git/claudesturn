@@ -1,15 +1,16 @@
 // Årene vi vil sammenligne.
 const ar = ["2021", "2022", "2023", "2024", "2025", "2026"];
 
-// Grunnkretsene som inngår i hvert område.
+// Grunnkretsene i Oslo kommunes offisielle delbydeler
+// (2017-inndeling): 906 Ulven, 902 Linderud og 208 Løren.
 const omrader = {
-  "Økern–Ulven": [
+  Ulven: [
     "03014107", "03014108", "03014209", "03014307"
   ],
-  "Linderud–Vollebekk": [
+  Linderud: [
     "03014109", "03014111", "03014119", "03014125", "03014126"
   ],
-  "Løren–Frydenberg": [
+  "Løren": [
     "03014308", "03014309", "03014306",
     "03014311", "03014310", "03014312"
   ]
