@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSB demo</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      background: #f7f8fa;
+      color: #243447;
+      font-family: system-ui, sans-serif;
+      line-height: 1.6;
+    }
+
+    .container {
+      width: min(100% - 3rem, 1100px);
+      margin-inline: auto;
+    }
+
+    header {
+      padding-block: 2rem 1.5rem;
+      border-bottom: 1px solid #dce2e8;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 2rem;
+      letter-spacing: -0.03em;
+    }
+
+    main {
+      flex: 1;
+      padding-block: 3rem;
+    }
+
+    .intro {
+      max-width: 42rem;
+      font-size: 1.1rem;
+      line-height: 1.6;
+    }
+
+    .intro p {
+      margin: 0 0 1rem;
+    }
+
+    #befolkning-tabell {
+      max-width: 42rem;
+      margin-top: 2rem;
+    }
+
+    #befolkning-graf {
+      max-width: 56rem;
+      margin-top: 3rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    caption {
+      text-align: left;
+      padding-bottom: 0.75rem;
+      color: #526173;
+    }
+
+    th,
+    td {
+      padding: 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid #dce2e8;
+    }
+
+    thead {
+      background: #e9eef3;
+    }
+
+    tbody th {
+      font-weight: 500;
+    }
+
+    th:not(:first-child),
+    td {
+      text-align: right;
+    }
+
+    .diagram-ramme {
+      position: relative;
+      height: 360px;
+    }
+
+    .tabell-rulling {
+      overflow-x: auto;
+    }
+
+    #alle-tall {
+      margin-top: 1.5rem;
+    }
+
+    #avgrensning {
+      max-width: 42rem;
+      margin-top: 3rem;
+    }
+
+    #grunnkretsliste dt {
+      font-weight: 600;
+      margin-top: 1rem;
+    }
+
+    #grunnkretsliste dd {
+      margin: 0;
+      color: #526173;
+    }
+
+    summary {
+      cursor: pointer;
+      padding-block: 0.5rem;
+      color: #195a7d;
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+
+    footer {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: end;
+      gap: 1.5rem;
+      padding-block: 1.5rem;
+      border-top: 1px solid #dce2e8;
+      color: #526173;
+      font-size: 0.875rem;
+    }
+
+    footer p {
+      margin: 0;
+    }
+
+    .source {
+      text-align: right;
+    }
+
+    a {
+      color: #195a7d;
+      text-underline-offset: 0.2em;
+    }
+
+    a:hover {
+      text-decoration-thickness: 2px;
+    }
+
+    a:focus-visible,
+    summary:focus-visible,
+    .tabell-rulling:focus-visible {
+      outline: 2px solid #195a7d;
+      outline-offset: 4px;
+    }
+
+    @media (max-width: 480px) {
+      #folketall th,
+      #folketall td {
+        padding: 0.6rem 0.4rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="container">
+    <h1>SSB demo</h1>
+  </header>
+
+  <main class="container">
+    <div class="intro">
+      <p>
+        Deichman planlegger å utvide bibliotektjenestene med en ny
+        filial nordøst i Oslo. Hvor bør biblioteket ligge for å gi
+        størst nytte for innbyggerne?
+      </p>
+
+      <p>
+        I denne API-demonstrasjonen skal vi sammenligne tre mulige
+        plasseringer, Ulven, Linderud og Løren. Vi bruker statistikk
+        fra SSB til å undersøke hvor mange som bor i områdene,
+        hvordan befolkningen har utviklet seg, og hvor mange barn
+        og unge som bor der. Dette suppleres med en enkel vurdering
+        av nærheten til eksisterende bibliotek.
+      </p>
+
+      <p>
+        Målet er å undersøke hvilken plassering disse kriteriene
+        taler for. Analysen omfatter ikke kostnader, tilgjengelige
+        lokaler eller en fullstendig vurdering av transport og
+        byutvikling.
+      </p>
+    </div>
+
+    <section id="befolkning-tabell"
+             aria-labelledby="folketall-overskrift">
+      <h2 id="folketall-overskrift">Befolkning i områdene</h2>
+
+      <p id="statistikk-status" role="status">
+        Henter tall fra SSB …
+      </p>
+
+      <table id="folketall" hidden>
+        <caption>
+          Innbyggere per 1. januar i første og siste år
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Område</th>
+            <th scope="col">2021</th>
+            <th scope="col">2026</th>
+            <th scope="col">Vekst</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="befolkning-graf"
+             aria-labelledby="utvikling-overskrift">
+      <h2 id="utvikling-overskrift">
+        Befolkningsvekst 2021–2026
+      </h2>
+
+      <p>
+        Folketallet i hvert område som indeks, der 2021 er 100.
+        Da kan områder av ulik størrelse sammenlignes direkte.
+      </p>
+
+      <p id="diagram-status" role="status">
+        Diagrammet vises når tallene er hentet.
+      </p>
+
+      <div id="diagram-ramme" class="diagram-ramme" hidden>
+        <canvas
+          id="befolkning-diagram"
+          role="img"
+          aria-label="Linjediagram over befolkningsveksten i
+                      Økern–Ulven, Linderud–Vollebekk og
+                      Løren–Frydenberg fra 2021 til 2026,
+                      med 2021 som indeks 100."
+          aria-describedby="diagram-status">
+          Tallene i diagrammet finnes også i tabellen nedenfor.
+        </canvas>
+      </div>
+
+      <details id="alle-tall" hidden>
+        <summary>Vis alle årstallene som tabell</summary>
+
+        <div class="tabell-rulling"
+             role="region"
+             aria-label="Befolkningstall for alle seks år"
+             tabindex="0">
+          <table id="alle-folketall">
+            <caption>
+              Innbyggere per 1. januar, datagrunnlaget
+              for indeksen i diagrammet
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Område</th>
+                <th scope="col">2021</th>
+                <th scope="col">2022</th>
+                <th scope="col">2023</th>
+                <th scope="col">2024</th>
+                <th scope="col">2025</th>
+                <th scope="col">2026</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section id="avgrensning"
+             aria-labelledby="avgrensning-overskrift">
+      <h2 id="avgrensning-overskrift">Slik er områdene avgrenset</h2>
+
+      <p>
+        Områdene er avgrenset forenklet ut fra navn og nærhet for å
+        vise metoden. En reell analyse ville brukt kommunens
+        offisielle delbydeler eller nedslagsfelt rundt hver mulig
+        plassering.
+      </p>
+
+      <p>
+        Folketallet er hentet per grunnkrets fra SSBs tabell 04317
+        og summert per område.
+      </p>
+
+      <dl id="grunnkretsliste" hidden></dl>
+    </section>
+  </main>
+
+  <footer class="container">
+    <p>
+      Røskva Bjørgfinsdóttir<br>
+      Desember 2026
+    </p>
+
+    <p class="source">
+      Tallene er hentet fra<br>
+      <a href="https://www.ssb.no/statbank/">
+        Statistikkbanken – SSB
+      </a>
+    </p>
+  </footer>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"
+    defer>
+  </script>
+  <script src="statistikk.js" defer></script>
+</body>
+</html>
