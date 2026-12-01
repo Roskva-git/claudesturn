@@ -16,27 +16,56 @@ const omrader = {
   ]
 };
 
-const apiUrl =
-  "https://data.ssb.no/api/pxwebapi/v2/tables/04317/data?lang=no&outputFormat=json-stat2";
+const apiBase = "https://data.ssb.no/api/pxwebapi/v2/tables";
 
-// Én spørring henter alle grunnkretsene for alle seks årene.
+// Tabell 04317 hentes med POST fordi utvalget er stort.
 // Personer1 er koden for statistikkvariabelen «Personer».
-const sporring = {
-  selection: [
-    {
-      variableCode: "ContentsCode",
-      valueCodes: ["Personer1"]
-    },
-    {
-      variableCode: "Tid",
-      valueCodes: ar
-    },
-    {
-      variableCode: "Grunnkretser",
-      valueCodes: Object.values(omrader).flat(),
-      codelist: "agg_GrkretsNy"
-    }
-  ]
+const grunnkretsTabell = {
+  nummer: "04317",
+  metode: "POST",
+  url: `${apiBase}/04317/data?lang=no&outputFormat=json-stat2`,
+  sporring: {
+    selection: [
+      {
+        variableCode: "ContentsCode",
+        valueCodes: ["Personer1"]
+      },
+      {
+        variableCode: "Tid",
+        valueCodes: ar
+      },
+      {
+        variableCode: "Grunnkretser",
+        valueCodes: Object.values(omrader).flat(),
+        codelist: "agg_GrkretsNy"
+      }
+    ]
+  },
+  // Samme utvalg som en GET-lenke, slik at spørringen kan åpnes
+  // i nettleseren og gi CSV.
+  lenke:
+    `${apiBase}/04317/data?lang=no&outputFormat=csv` +
+    "&valueCodes[ContentsCode]=Personer1" +
+    `&valueCodes[Tid]=${ar.join(",")}` +
+    `&valueCodes[Grunnkretser]=${Object.values(omrader).flat().join(",")}` +
+    "&codelist[Grunnkretser]=agg_GrkretsNy"
+};
+
+// Tabell 07459 hentes med GET fordi utvalget er lite.
+// Kjønn og alder er utelatt, og da summerer API-et over dem.
+const osloTabell = {
+  nummer: "07459",
+  metode: "GET",
+  url:
+    `${apiBase}/07459/data?lang=no&outputFormat=json-stat2` +
+    "&valueCodes[Region]=0301" +
+    "&valueCodes[ContentsCode]=Personer1" +
+    `&valueCodes[Tid]=${ar.join(",")}`,
+  lenke:
+    `${apiBase}/07459/data?lang=no&outputFormat=csv` +
+    "&valueCodes[Region]=0301" +
+    "&valueCodes[ContentsCode]=Personer1" +
+    `&valueCodes[Tid]=${ar.join(",")}`
 };
 
 // Finn plasseringen til en kode i en av dimensjonene.
@@ -48,26 +77,23 @@ function finnIndeks(dimensjon, kode) {
     : indeks[kode];
 }
 
-// Finn folketallet for én grunnkrets og ett år.
-// Metadataene brukes til å finne riktig tall i JSON-stat2-svaret.
-function lesFolketall(data, grunnkrets, aar) {
-  const valg = {
-    Grunnkretser: grunnkrets,
-    Tid: aar,
-    ContentsCode: "Personer1"
-  };
-
+// Les ett tall fra et JSON-stat2-svar.
+// valg angir koden for hver dimensjon. Dimensjoner med bare
+// én verdi trenger ikke å oppgis.
+function lesVerdi(data, valg) {
   let posisjon = 0;
 
   data.id.forEach((id, i) => {
-    const indeks = finnIndeks(data.dimension[id], valg[id]);
+    const indeks = id in valg
+      ? finnIndeks(data.dimension[id], valg[id])
+      : (data.size[i] === 1 ? 0 : -1);
 
     if (
       !Number.isInteger(indeks) ||
       indeks < 0 ||
       indeks >= data.size[i]
     ) {
-      throw new Error(`Finner ikke ${valg[id]} i ${id}.`);
+      throw new Error(`Finner ikke ${valg[id] ?? "en verdi"} i ${id}.`);
     }
 
     posisjon = posisjon * data.size[i] + indeks;
@@ -77,24 +103,40 @@ function lesFolketall(data, grunnkrets, aar) {
 
   if (!Number.isFinite(tall)) {
     throw new Error(
-      `Mangler folketall for grunnkrets ${grunnkrets} i ${aar}.`
+      `Mangler tall for ${Object.values(valg).join(", ")}.`
     );
   }
 
   return tall;
 }
 
-// Summer grunnkretsene separat for hvert område og hvert år.
+// Summer grunnkretsene separat for hver delbydel og hvert år.
 function summerOmrader(data) {
   return Object.entries(omrader).map(([navn, koder]) => ({
     navn,
     tall: ar.map(aar =>
       koder.reduce(
-        (sum, kode) => sum + lesFolketall(data, kode, aar),
+        (sum, kode) => sum + lesVerdi(data, {
+          Grunnkretser: kode,
+          Tid: aar,
+          ContentsCode: "Personer1"
+        }),
         0
       )
     )
   }));
+}
+
+// Lag en tallrekke for hele Oslo.
+function lesOslo(data) {
+  return {
+    navn: "Oslo i alt",
+    tall: ar.map(aar => lesVerdi(data, {
+      Region: "0301",
+      Tid: aar,
+      ContentsCode: "Personer1"
+    }))
+  };
 }
 
 function formater(tall) {
@@ -116,7 +158,43 @@ function vekstTekst(tall) {
   return `${prosent > 0 ? "+" : ""}${avrundet} %`;
 }
 
-// Vis hvilke grunnkretser hvert område består av.
+function formaterDato(tekst) {
+  const dato = new Date(tekst);
+
+  return Number.isNaN(dato.getTime())
+    ? "ukjent"
+    : dato.toLocaleDateString("nb-NO", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+}
+
+// Hent én tabell fra SSB og returner JSON-stat2-svaret.
+async function hentTabell(tabell) {
+  const valg = tabell.metode === "POST"
+    ? {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(tabell.sporring)
+      }
+    : { method: "GET" };
+
+  const svar = await fetch(tabell.url, {
+    ...valg,
+    signal: AbortSignal.timeout(60000)
+  });
+
+  if (!svar.ok) {
+    throw new Error(
+      `SSB svarte med HTTP ${svar.status} for tabell ${tabell.nummer}.`
+    );
+  }
+
+  return svar.json();
+}
+
+// Vis hvilke grunnkretser hver delbydel består av.
 // Navnene hentes fra metadataene i API-svaret.
 function visGrunnkretser(data) {
   const navn = data.dimension.Grunnkretser.category.label;
@@ -132,6 +210,28 @@ function visGrunnkretser(data) {
   liste.hidden = false;
 }
 
+// Vis tabellnummer, tittel, oppdateringsdato og spørring
+// for hver tabell som er brukt. Alt hentes fra API-svaret.
+function visDatagrunnlag(tabeller) {
+  const tbody = document.querySelector("#datagrunnlag-tabell tbody");
+
+  tbody.innerHTML = tabeller.map(({ tabell, data }) => `
+    <tr>
+      <th scope="row">
+        <a href="https://www.ssb.no/statbank/table/${tabell.nummer}">
+          ${tabell.nummer}
+        </a>
+      </th>
+      <td>${data.label ?? ""}</td>
+      <td>${formaterDato(data.updated)}</td>
+      <td>${tabell.metode}</td>
+      <td><a href="${tabell.lenke}">Åpne som CSV</a></td>
+    </tr>
+  `).join("");
+
+  document.getElementById("datagrunnlag-tabell").hidden = false;
+}
+
 // Fyll hovedtabellen med første og siste år.
 // Fyll også den utfellbare tabellen med alle årene.
 function visTabeller(serier) {
@@ -139,7 +239,7 @@ function visTabeller(serier) {
 
   tabell.querySelector("tbody").innerHTML = serier.map(
     ({ navn, tall }) => `
-      <tr>
+      <tr${navn === "Oslo i alt" ? ' class="sum"' : ""}>
         <th scope="row">${navn}</th>
         <td>${formater(tall[0])}</td>
         <td>${formater(tall[tall.length - 1])}</td>
@@ -152,7 +252,7 @@ function visTabeller(serier) {
 
   document.querySelector("#alle-folketall tbody").innerHTML =
     serier.map(({ navn, tall }) => `
-      <tr>
+      <tr${navn === "Oslo i alt" ? ' class="sum"' : ""}>
         <th scope="row">${navn}</th>
         ${tall.map(verdi =>
           `<td>${formater(verdi)}</td>`
@@ -163,7 +263,7 @@ function visTabeller(serier) {
   document.getElementById("alle-tall").hidden = false;
 }
 
-// Tegn én linje for hver delbydel med Chart.js.
+// Tegn én linje for hver delbydel og én for Oslo med Chart.js.
 function visDiagram(serier) {
   const diagramStatus =
     document.getElementById("diagram-status");
@@ -171,16 +271,18 @@ function visDiagram(serier) {
   if (typeof Chart === "undefined") {
     diagramStatus.textContent =
       "Diagrammet kunne ikke lastes. " +
-      "Alle tallene finnes i tabellen nedenfor.";
+      "Alle tallene finnes i tabellen ovenfor.";
     return;
   }
 
   // Ulike farger, linjemønstre og punkttyper.
-  const stiler = [
-    { farge: "#195a7d", strek: [], punkt: "circle" },
-    { farge: "#a44a17", strek: [7, 4], punkt: "rect" },
-    { farge: "#72509b", strek: [2, 4], punkt: "triangle" }
-  ];
+  // Oslo vises i grått som referanselinje.
+  const stiler = {
+    Ulven: { farge: "#195a7d", strek: [], punkt: "circle" },
+    Linderud: { farge: "#a44a17", strek: [7, 4], punkt: "rect" },
+    "Løren": { farge: "#72509b", strek: [2, 4], punkt: "triangle" },
+    "Oslo i alt": { farge: "#6b7785", strek: [4, 4], punkt: "rectRot" }
+  };
 
   const ramme = document.getElementById("diagram-ramme");
   ramme.hidden = false;
@@ -192,16 +294,16 @@ function visDiagram(serier) {
       data: {
         labels: ar,
 
-        datasets: serier.map(({ navn, tall }, i) => ({
+        datasets: serier.map(({ navn, tall }) => ({
           label: navn,
           data: tilIndeks(tall),
-          borderColor: stiler[i].farge,
-          backgroundColor: stiler[i].farge,
-          borderDash: stiler[i].strek,
-          pointStyle: stiler[i].punkt,
+          borderColor: stiler[navn].farge,
+          backgroundColor: stiler[navn].farge,
+          borderDash: stiler[navn].strek,
+          pointStyle: stiler[navn].punkt,
           pointRadius: 4,
           pointHoverRadius: 6,
-          borderWidth: 2,
+          borderWidth: navn === "Oslo i alt" ? 3 : 2,
           tension: 0,
           fill: false
         }))
@@ -277,12 +379,12 @@ function visDiagram(serier) {
     ramme.hidden = true;
     diagramStatus.textContent =
       "Diagrammet kunne ikke tegnes. " +
-      "Alle tallene finnes i tabellen nedenfor.";
+      "Alle tallene finnes i tabellen ovenfor.";
     console.error(feil);
   }
 }
 
-// Hent data fra SSB og vis resultatene.
+// Hent begge tabellene fra SSB samtidig og vis resultatene.
 async function hentStatistikk() {
   const status =
     document.getElementById("statistikk-status");
@@ -292,24 +394,22 @@ async function hentStatistikk() {
   }, 10000);
 
   try {
-    const svar = await fetch(apiUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(sporring),
-      signal: AbortSignal.timeout(60000)
-    });
+    const [grunnkretsData, osloData] = await Promise.all([
+      hentTabell(grunnkretsTabell),
+      hentTabell(osloTabell)
+    ]);
 
-    if (!svar.ok) {
-      throw new Error(`SSB svarte med HTTP ${svar.status}.`);
-    }
-
-    const data = await svar.json();
-    const serier = summerOmrader(data);
+    const serier = [
+      ...summerOmrader(grunnkretsData),
+      lesOslo(osloData)
+    ];
 
     visTabeller(serier);
-    visGrunnkretser(data);
+    visGrunnkretser(grunnkretsData);
+    visDatagrunnlag([
+      { tabell: grunnkretsTabell, data: grunnkretsData },
+      { tabell: osloTabell, data: osloData }
+    ]);
     status.textContent = "Tallene er hentet fra SSB.";
     visDiagram(serier);
   } catch (feil) {
