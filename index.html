@@ -185,7 +185,21 @@
         padding: 0.6rem 0.4rem;
       }
     }
+
+    .kart {
+      height: 420px;
+      margin-top: 1rem;
+      border: 1px solid #dce2e8;
+    }
+
+    .kartmerknad {
+      font-size: 0.875rem;
+      color: #526173;
+    }
   </style>
+
+  <link rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 
 <body>
@@ -313,6 +327,21 @@
         og summert per delbydel.
       </p>
 
+      <p id="kart-status" role="status">
+        Kartet vises når tallene er hentet.
+      </p>
+
+      <div id="kart"
+           class="kart"
+           role="region"
+           aria-label="Kart over Ulven, Linderud og Løren med grunnkretsgrenser"
+           hidden></div>
+
+      <p class="kartmerknad">
+        Markørene viser omtrentlig midtpunkt i hver delbydel.
+        Linjene er grunnkretsgrensene fra Kartverket.
+      </p>
+
       <dl id="grunnkretsliste" hidden></dl>
     </section>
 
@@ -364,6 +393,10 @@
 
   <script
     src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"
+    defer>
+  </script>
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     defer>
   </script>
   <script src="statistikk.js" defer></script>
