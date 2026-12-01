@@ -395,8 +395,96 @@ function visDiagram(serier) {
   }
 }
 
-// Tegn et kart med alle grunnkretsgrensene fra Kartverket
-// og én markør for hver delbydel.
+// Hent grunnkretsene i kartutsnittet fra Kartverkets WFS.
+// Svaret er GML, og koordinatene kommer som «bredde lengde».
+async function hentGrunnkretsflater() {
+  const url =
+    "https://wfs.geonorge.no/skwms1/wfs.grunnkretser" +
+    "?service=WFS&version=2.0.0&request=GetFeature" +
+    "&typeNames=app:Grunnkrets" +
+    "&srsName=urn:ogc:def:crs:EPSG::4326" +
+    "&bbox=59.910,10.760,59.955,10.870,urn:ogc:def:crs:EPSG::4326";
+
+  const svar = await fetch(url, { signal: AbortSignal.timeout(30000) });
+
+  if (!svar.ok) {
+    throw new Error(`Kartverket svarte med HTTP ${svar.status}.`);
+  }
+
+  const xml = new DOMParser().parseFromString(
+    await svar.text(),
+    "application/xml"
+  );
+
+  const tilPunkter = posList => {
+    const tall = posList.textContent.trim().split(/\s+/).map(Number);
+    const punkter = [];
+
+    for (let i = 0; i < tall.length; i += 2) {
+      punkter.push([tall[i], tall[i + 1]]);
+    }
+
+    return punkter;
+  };
+
+  return [...xml.getElementsByTagNameNS("*", "Grunnkrets")].map(krets => ({
+    kode: krets.getElementsByTagNameNS("*", "grunnkretsnummer")[0]
+      ?.textContent,
+    navn: krets.getElementsByTagNameNS("*", "grunnkretsnavn")[0]
+      ?.textContent,
+    // Hver flate har en ytre ring og eventuelle hull.
+    flater: [...krets.getElementsByTagNameNS("*", "Polygon")].map(
+      polygon => [...polygon.getElementsByTagNameNS("*", "posList")]
+        .map(tilPunkter)
+    )
+  }));
+}
+
+// Fargelegg grunnkretsene som hører til hver delbydel.
+async function visDelbydelsflater(kart) {
+  const kartStatus = document.getElementById("kart-status");
+
+  // Slå opp hvilken delbydel hver grunnkrets hører til.
+  const delbydelFor = {};
+  Object.entries(omrader).forEach(([navn, koder]) =>
+    koder.forEach(kode => { delbydelFor[kode] = navn; })
+  );
+
+  try {
+    const kretser = await hentGrunnkretsflater();
+    const valgte = kretser.filter(({ kode }) => kode in delbydelFor);
+
+    if (valgte.length === 0) {
+      throw new Error("Fant ingen av grunnkretsene i svaret.");
+    }
+
+    valgte.forEach(({ kode, navn, flater }) => {
+      const delbydel = delbydelFor[kode];
+
+      L.polygon(flater, {
+        color: stiler[delbydel].farge,
+        weight: 2,
+        fillColor: stiler[delbydel].farge,
+        fillOpacity: 0.3
+      })
+        .bindTooltip(`${navn} (${delbydel})`)
+        .addTo(kart)
+        .bringToBack();
+    });
+
+    kartStatus.textContent =
+      "Kartet viser grunnkretsene i hver delbydel i samme farge " +
+      "som i diagrammet, med vekst fra 2021 til 2026.";
+  } catch (feil) {
+    kartStatus.textContent =
+      "Delbydelene kunne ikke fargelegges. Kartet viser " +
+      "grunnkretsgrensene og omtrentlig plassering av delbydelene.";
+    console.error(feil);
+  }
+}
+
+// Tegn et kart med grunnkretsgrensene fra Kartverket,
+// fargede delbydeler og én markør for hver delbydel.
 function visKart(serier) {
   const kartStatus = document.getElementById("kart-status");
 
@@ -416,13 +504,13 @@ function visKart(serier) {
     attribution: "© OpenStreetMap-bidragsytere"
   }).addTo(kart);
 
-  // Grunnkretsgrensene hentes som bilde fra Kartverkets WMS.
+  // Alle grunnkretsgrensene hentes som bilde fra Kartverkets WMS.
   L.tileLayer.wms("https://wms.geonorge.no/skwms1/wms.grunnkretser", {
     layers: "Grunnkretser",
     format: "image/png",
     transparent: true,
     version: "1.3.0",
-    opacity: 0.8,
+    opacity: 0.5,
     attribution: "Grunnkretser © Kartverket og SSB"
   }).addTo(kart);
 
@@ -444,9 +532,8 @@ function visKart(serier) {
         .addTo(kart);
     });
 
-  kartStatus.textContent =
-    "Kartet viser grunnkretsgrensene og omtrentlig plassering " +
-    "av de tre delbydelene med vekst fra 2021 til 2026.";
+  kartStatus.textContent = "Henter grunnkretsene fra Kartverket …";
+  visDelbydelsflater(kart);
 }
 
 // Hent begge tabellene fra SSB samtidig og vis resultatene.
