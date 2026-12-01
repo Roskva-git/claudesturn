@@ -130,7 +130,7 @@ function summerOmrader(data) {
 // Lag en tallrekke for hele Oslo.
 function lesOslo(data) {
   return {
-    navn: "Oslo i alt",
+    navn: "Oslo totalt",
     tall: ar.map(aar => lesVerdi(data, {
       Region: "0301",
       Tid: aar,
