@@ -1,3 +1,6 @@
+// Navnet på Oslo-raden. Endres bare her.
+const osloNavn = "Oslo totalt";
+
 // Årene vi vil sammenligne.
 const ar = ["2021", "2022", "2023", "2024", "2025", "2026"];
 
@@ -130,7 +133,7 @@ function summerOmrader(data) {
 // Lag en tallrekke for hele Oslo.
 function lesOslo(data) {
   return {
-    navn: "Oslo totalt",
+    navn: osloNavn,
     tall: ar.map(aar => lesVerdi(data, {
       Region: "0301",
       Tid: aar,
@@ -225,7 +228,7 @@ function visDatagrunnlag(tabeller) {
       <td>${data.label ?? ""}</td>
       <td>${formaterDato(data.updated)}</td>
       <td>${tabell.metode}</td>
-      <td><a href="${tabell.lenke}">Åpne som CSV</a></td>
+      <td><a href="${tabell.lenke}">Last ned tabell ${tabell.nummer} som CSV</a></td>
     </tr>
   `).join("");
 
@@ -239,7 +242,7 @@ function visTabeller(serier) {
 
   tabell.querySelector("tbody").innerHTML = serier.map(
     ({ navn, tall }) => `
-      <tr${navn === "Oslo totalt" ? ' class="sum"' : ""}>
+      <tr${navn === osloNavn ? ' class="sum"' : ""}>
         <th scope="row">${navn}</th>
         <td>${formater(tall[0])}</td>
         <td>${formater(tall[tall.length - 1])}</td>
@@ -252,7 +255,7 @@ function visTabeller(serier) {
 
   document.querySelector("#alle-folketall tbody").innerHTML =
     serier.map(({ navn, tall }) => `
-      <tr${navn === "Oslo totalt" ? ' class="sum"' : ""}>
+      <tr${navn === osloNavn ? ' class="sum"' : ""}>
         <th scope="row">${navn}</th>
         ${tall.map(verdi =>
           `<td>${formater(verdi)}</td>`
@@ -276,12 +279,13 @@ function visDiagram(serier) {
   }
 
   // Ulike farger, linjemønstre og punkttyper.
+  // Okabe–Ito-farger, som kan skilles ved fargeblindhet.
   // Oslo vises i grått som referanselinje.
   const stiler = {
     Ulven: { farge: "#0072B2", strek: [], punkt: "circle" },
     Linderud: { farge: "#D55E00", strek: [7, 4], punkt: "rect" },
     "Løren": { farge: "#009E73", strek: [2, 4], punkt: "triangle" },
-    "Oslo totalt": { farge: "#555555", strek: [4, 4], punkt: "rectRot" }
+    [osloNavn]: { farge: "#555555", strek: [4, 4], punkt: "rectRot" }
   };
 
   const ramme = document.getElementById("diagram-ramme");
@@ -301,9 +305,9 @@ function visDiagram(serier) {
           backgroundColor: stiler[navn].farge,
           borderDash: stiler[navn].strek,
           pointStyle: stiler[navn].punkt,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-          borderWidth: navn === "Oslo totalt" ? 3 : 2,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          borderWidth: 3,
           tension: 0,
           fill: false
         }))
