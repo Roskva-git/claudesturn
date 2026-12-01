@@ -19,6 +19,22 @@ const omrader = {
   ]
 };
 
+// Okabe–Ito-farger, som kan skilles ved fargeblindhet.
+// Oslo vises i grått som referanselinje.
+const stiler = {
+  Ulven: { farge: "#0072B2", strek: [], punkt: "circle" },
+  Linderud: { farge: "#D55E00", strek: [7, 4], punkt: "rect" },
+  "Løren": { farge: "#009E73", strek: [2, 4], punkt: "triangle" },
+  [osloNavn]: { farge: "#555555", strek: [4, 4], punkt: "rectRot" }
+};
+
+// Omtrentlig midtpunkt i hver delbydel, brukt til markørene i kartet.
+const midtpunkter = {
+  Ulven: [59.9285, 10.8120],
+  Linderud: [59.9390, 10.8380],
+  "Løren": [59.9300, 10.7930]
+};
+
 const apiBase = "https://data.ssb.no/api/pxwebapi/v2/tables";
 
 // Tabell 04317 hentes med POST fordi utvalget er stort.
@@ -279,15 +295,6 @@ function visDiagram(serier) {
   }
 
   // Ulike farger, linjemønstre og punkttyper.
-  // Okabe–Ito-farger, som kan skilles ved fargeblindhet.
-  // Oslo vises i grått som referanselinje.
-  const stiler = {
-    Ulven: { farge: "#0072B2", strek: [], punkt: "circle" },
-    Linderud: { farge: "#D55E00", strek: [7, 4], punkt: "rect" },
-    "Løren": { farge: "#009E73", strek: [2, 4], punkt: "triangle" },
-    [osloNavn]: { farge: "#555555", strek: [4, 4], punkt: "rectRot" }
-  };
-
   const ramme = document.getElementById("diagram-ramme");
   ramme.hidden = false;
 
@@ -388,6 +395,60 @@ function visDiagram(serier) {
   }
 }
 
+// Tegn et kart med alle grunnkretsgrensene fra Kartverket
+// og én markør for hver delbydel.
+function visKart(serier) {
+  const kartStatus = document.getElementById("kart-status");
+
+  if (typeof L === "undefined") {
+    kartStatus.textContent = "Kartet kunne ikke lastes.";
+    return;
+  }
+
+  const kartElement = document.getElementById("kart");
+  kartElement.hidden = false;
+
+  const kart = L.map(kartElement, { scrollWheelZoom: false })
+    .setView([59.932, 10.812], 14);
+
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: "© OpenStreetMap-bidragsytere"
+  }).addTo(kart);
+
+  // Grunnkretsgrensene hentes som bilde fra Kartverkets WMS.
+  L.tileLayer.wms("https://wms.geonorge.no/skwms1/wms.grunnkretser", {
+    layers: "Grunnkretser",
+    format: "image/png",
+    transparent: true,
+    version: "1.3.0",
+    opacity: 0.8,
+    attribution: "Grunnkretser © Kartverket og SSB"
+  }).addTo(kart);
+
+  serier
+    .filter(({ navn }) => navn in midtpunkter)
+    .forEach(({ navn, tall }) => {
+      L.circleMarker(midtpunkter[navn], {
+        radius: 10,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: stiler[navn].farge,
+        fillOpacity: 1
+      })
+        .bindTooltip(`${navn} ${vekstTekst(tall)}`, {
+          permanent: true,
+          direction: "top",
+          offset: [0, -10]
+        })
+        .addTo(kart);
+    });
+
+  kartStatus.textContent =
+    "Kartet viser grunnkretsgrensene og omtrentlig plassering " +
+    "av de tre delbydelene med vekst fra 2021 til 2026.";
+}
+
 // Hent begge tabellene fra SSB samtidig og vis resultatene.
 async function hentStatistikk() {
   const status =
@@ -416,6 +477,7 @@ async function hentStatistikk() {
     ]);
     status.textContent = "Tallene er hentet fra SSB.";
     visDiagram(serier);
+    visKart(serier);
   } catch (feil) {
     status.textContent = feil.name === "TimeoutError"
       ? "SSB brukte for lang tid på å svare. Last siden på nytt for å prøve igjen."
