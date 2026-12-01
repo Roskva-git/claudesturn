@@ -109,9 +109,21 @@
       margin-top: 1.5rem;
     }
 
-    #avgrensning {
-      max-width: 42rem;
+    #avgrensning,
+    #datagrunnlag {
+      max-width: 56rem;
       margin-top: 3rem;
+    }
+
+    tr.sum th,
+    tr.sum td {
+      font-weight: 600;
+      border-top: 2px solid #b8c3ce;
+    }
+
+    #datagrunnlag-tabell th,
+    #datagrunnlag-tabell td {
+      text-align: left;
     }
 
     #grunnkretsliste dt {
@@ -250,7 +262,7 @@
           id="befolkning-diagram"
           role="img"
           aria-label="Linjediagram over befolkningsveksten i
-                      Ulven, Linderud og Løren fra 2021 til 2026,
+                      Ulven, Linderud, Løren og Oslo i alt fra 2021 til 2026,
                       med 2021 som indeks 100."
           aria-describedby="diagram-status">
           Tallene i diagrammet finnes også i tabellen nedenfor.
@@ -302,6 +314,37 @@
       </p>
 
       <dl id="grunnkretsliste" hidden></dl>
+    </section>
+
+    <section id="datagrunnlag"
+             aria-labelledby="datagrunnlag-overskrift">
+      <h2 id="datagrunnlag-overskrift">Datagrunnlag</h2>
+
+      <p>
+        Tittel og oppdateringsdato hentes automatisk fra API-svaret.
+        Grunnkretstabellen hentes med POST fordi utvalget er stort.
+        Oslo-tallet hentes med GET fordi utvalget er lite og
+        spørringen da kan deles som en lenke.
+      </p>
+
+      <div class="tabell-rulling"
+           role="region"
+           aria-label="Tabeller som er brukt"
+           tabindex="0">
+        <table id="datagrunnlag-tabell" hidden>
+          <caption>Tabeller fra Statistikkbanken som er brukt</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tabell</th>
+              <th scope="col">Tittel</th>
+              <th scope="col">Sist oppdatert</th>
+              <th scope="col">Metode</th>
+              <th scope="col">Spørring</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
     </section>
   </main>
 
