@@ -239,7 +239,7 @@ function visTabeller(serier) {
 
   tabell.querySelector("tbody").innerHTML = serier.map(
     ({ navn, tall }) => `
-      <tr${navn === "Oslo i alt" ? ' class="sum"' : ""}>
+      <tr${navn === "Oslo totalt" ? ' class="sum"' : ""}>
         <th scope="row">${navn}</th>
         <td>${formater(tall[0])}</td>
         <td>${formater(tall[tall.length - 1])}</td>
@@ -252,7 +252,7 @@ function visTabeller(serier) {
 
   document.querySelector("#alle-folketall tbody").innerHTML =
     serier.map(({ navn, tall }) => `
-      <tr${navn === "Oslo i alt" ? ' class="sum"' : ""}>
+      <tr${navn === "Oslo totalt" ? ' class="sum"' : ""}>
         <th scope="row">${navn}</th>
         ${tall.map(verdi =>
           `<td>${formater(verdi)}</td>`
@@ -278,10 +278,10 @@ function visDiagram(serier) {
   // Ulike farger, linjemønstre og punkttyper.
   // Oslo vises i grått som referanselinje.
   const stiler = {
-    Ulven: { farge: "#195a7d", strek: [], punkt: "circle" },
-    Linderud: { farge: "#a44a17", strek: [7, 4], punkt: "rect" },
-    "Løren": { farge: "#72509b", strek: [2, 4], punkt: "triangle" },
-    "Oslo i alt": { farge: "#6b7785", strek: [4, 4], punkt: "rectRot" }
+    Ulven: { farge: "#0072B2", strek: [], punkt: "circle" },
+    Linderud: { farge: "#D55E00", strek: [7, 4], punkt: "rect" },
+    "Løren": { farge: "#009E73", strek: [2, 4], punkt: "triangle" },
+    "Oslo totalt": { farge: "#555555", strek: [4, 4], punkt: "rectRot" }
   };
 
   const ramme = document.getElementById("diagram-ramme");
@@ -303,7 +303,7 @@ function visDiagram(serier) {
           pointStyle: stiler[navn].punkt,
           pointRadius: 4,
           pointHoverRadius: 6,
-          borderWidth: navn === "Oslo i alt" ? 3 : 2,
+          borderWidth: navn === "Oslo totalt" ? 3 : 2,
           tension: 0,
           fill: false
         }))
